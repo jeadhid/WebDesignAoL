@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper function to check if user is accessing their own data
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Users collection: 
+    // - Users can read and write their own profile
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+    
+    // Leaderboard:
+    // - Public read access
+    // - Users can write their own entry (since the app updates this client-side)
+    match /leaderboard/{userId} {
+      allow read: if true;
+      allow write: if isOwner(userId);
+    }
+    
+    // Missions:
+    // - Public read access (assuming missions are static or admin-managed)
+    // - No public write access
+    match /missions/{missionId} {
+      allow read: if true;
+      allow write: if false; 
+    }
+    
+    // Stats:
+    // - Public read access
+    // - Authenticated users can increment stats (like global participant count)
+    match /stats/{statId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+  }
+}
